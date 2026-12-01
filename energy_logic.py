@@ -59,6 +59,7 @@ def get_default_energy_params():
 
         "accel_ms2": 1.0,
         "decel_ms2": 0.6,
+        "v_max_kph": 140,
 
         "facteur_aux_kwh_h": 43.0,
         "taux_aux_terminus_pct": 100,
@@ -295,6 +296,8 @@ def calculer_consommation_trajet(trajets_train, mission, df_gares, energy_params
         taux_aux_terminus = 1.0
     accel_ms2 = params.get("accel_ms2", 0.5)
     decel_ms2 = params.get("decel_ms2", 0.8)
+    v_max_kph = float(params.get("v_max_kph", DEFAULT_V_MAX_KPH))
+    alertes_horaire = {}
 
     try:
         gares_info = df_gares.set_index('gare').to_dict('index')
@@ -338,6 +341,18 @@ def calculer_consommation_trajet(trajets_train, mission, df_gares, energy_params
             delta_h_inc += (seg_hi - seg_lo) * float(rampe_j)
 
         return delta_h_inc if sens_increasing else -delta_h_inc
+
+    def _passe_sans_arret(idx):
+        """Le train enchaîne le tronçon suivant sans s'arrêter (point de passage)."""
+        if idx + 1 >= len(trajets_train):
+            return False
+        courant, suivant = trajets_train[idx], trajets_train[idx + 1]
+        if suivant["origine"] != courant["terminus"] or suivant["start"] > courant["end"]:
+            return False
+        d = {g: float(gares_info.get(g, {}).get("distance", 0)) for g in (courant["origine"], courant["terminus"], suivant["terminus"])}
+        sens_courant = d[courant["terminus"]] - d[courant["origine"]]
+        sens_suivant = d[suivant["terminus"]] - d[courant["terminus"]]
+        return sens_courant * sens_suivant > 0
 
     def _termini_from_trajet(trajet):
         """Gares de retournement (origine/terminus de mission) pour un segment."""
@@ -491,18 +506,25 @@ def calculer_consommation_trajet(trajets_train, mission, df_gares, energy_params
             puissance_infra_kw = _get_puissance_infra(electrification_seg)
 
             v_initiale_kph = v_precedente_kph
-            v_finale_target = 0
-            v_cruise = find_implicit_v_cruise(
-                distance_m, v_initiale_kph, v_finale_target,
-                accel_ms2, decel_ms2, duree_planifiee_sec
-            )
+            if _passe_sans_arret(i):
+                v_cruise = find_v_cruise_no_decel(
+                    distance_m, v_initiale_kph, accel_ms2, duree_planifiee_sec, v_max_kph=v_max_kph
+                )
+                v_finale_kph_segment = v_cruise
+            else:
+                v_cruise = find_implicit_v_cruise(
+                    distance_m, v_initiale_kph, 0,
+                    accel_ms2, decel_ms2, duree_planifiee_sec, v_max_kph=v_max_kph
+                )
+                v_finale_kph_segment = 0
 
-            profil = get_physical_profile(distance_m, v_initiale_kph, v_finale_target, v_cruise, accel_ms2, decel_ms2)
+            profil = get_physical_profile(distance_m, v_initiale_kph, v_finale_kph_segment, v_cruise, accel_ms2, decel_ms2)
             duree_physique_sec = sum(t for _, t, _ in profil.values())
-            duree_physique_h = duree_physique_sec / 3600.0
+            if duree_physique_sec > duree_planifiee_sec + 1.0:
+                cle = (gare_depart_nom, gare_arrivee_nom, round(duree_planifiee_sec / 60, 1), round(duree_physique_sec / 60, 1))
+                alertes_horaire[cle] = alertes_horaire.get(cle, 0) + 1
 
             _, _, v_avg_decel = profil["decel"]
-            v_finale_kph_segment = 0
 
 
             dist_dep_km = float(info_depart.get('distance', 0))
@@ -630,7 +652,11 @@ def calculer_consommation_trajet(trajets_train, mission, df_gares, energy_params
         "total_aux_litres_diesel": total_aux_litres_diesel,
         "total_distance_km": total_distance_km,
         "batterie_log": log_batterie,
-        "erreurs": erreurs
+        "erreurs": erreurs,
+        "alertes_horaire": [
+            f"{dep} → {arr} : {prevu:g} min prévues, {mini:g} min minimum à {v_max_kph:g} km/h ({n}×)"
+            for (dep, arr, prevu, mini), n in alertes_horaire.items()
+        ],
     }
 
 

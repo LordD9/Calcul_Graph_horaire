@@ -47,6 +47,7 @@ _ENERGY_WIDGET_MAP = (
     ("soc_max_pct", "soc_max_{mat}", int),
     ("accel_ms2", "accel_{mat}", float),
     ("decel_ms2", "decel_{mat}", float),
+    ("v_max_kph", "v_max_{mat}", int),
     ("davis_A_N_t", "f_davis_a_{mat}", float),
     ("davis_B_N_t_kph", "f_davis_b_{mat}", float),
     ("davis_C_N_t_kph2", "f_davis_c_{mat}", float),

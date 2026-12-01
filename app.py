@@ -2208,6 +2208,12 @@ if st.session_state.get('gares') is not None:
                             value=float(params.get("decel_ms2", 0.8)),
                             step=0.05, format="%.2f", key=f"decel_{type_mat}"
                         )
+                        params["v_max_kph"] = c4.number_input(
+                            "Vitesse max (km/h)", 40, 320,
+                            value=int(params.get("v_max_kph", 140)),
+                            step=10, key=f"v_max_{type_mat}",
+                            help="Plafond du profil de vitesse. Un horaire qui exigerait davantage est signalé comme intenable.",
+                        )
 
                         params["davis_A_N_t"] = c5.number_input(
                             "Coeff. A (N/t)", 0.0, 200.0,
@@ -2795,8 +2801,13 @@ if st.session_state.gares is not None and st.session_state.missions:
         infra_violations = warnings.get("infra_violations", [])
         other_warns = warnings.get("other", [])
         energy_errs = all_energy_errors
+        alertes_horaire = [
+            f"Train {tid}: {alerte}"
+            for tid, (res, _) in resultats_energie_par_train.items()
+            for alerte in res.get("alertes_horaire", [])
+        ]
 
-        total_warnings = len(infra_violations) + len(other_warns) + len(energy_errs)
+        total_warnings = len(infra_violations) + len(other_warns) + len(energy_errs) + len(alertes_horaire)
 
         if total_warnings > 0:
             with st.expander(f"⚠️ {total_warnings} avertissement(s) généré(s) - Cliquez pour voir le détail"):
@@ -2810,6 +2821,12 @@ if st.session_state.gares is not None and st.session_state.missions:
                     st.error(f"**{len(energy_errs)} ERREUR(S) DE SIMULATION ÉNERGÉTIQUE**")
                     for err in energy_errs:
                         st.write(f"- {err}")
+                    st.markdown("---")
+
+                if alertes_horaire:
+                    st.warning(f"**{len(alertes_horaire)} TRONÇON(S) À HORAIRE INTENABLE** (vitesse max du matériel atteinte)")
+                    for w in alertes_horaire:
+                        st.write(f"- {w}")
                     st.markdown("---")
 
                 if other_warns:
