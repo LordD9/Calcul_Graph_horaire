@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 import robustness_logic as robustness_module
-from energy_logic import get_default_energy_params
+from energy_logic import calculer_consommation_trajet, get_default_energy_params
 from robustness_logic import (
     _analyser_energie,
     _compiler_services,
@@ -132,6 +132,19 @@ def _parametres_batterie_retournement(capacite=19, **overrides):
     return {"batterie": params}
 
 
+
+def _capacite_en_allers(allers, facteur_aux_kwh_h=0):
+    """Capacité (kWh) dont la fenêtre SoC couvre `allers` fois la décharge nette d'un aller A → B.
+
+    Mesurée avec la physique courante : les fixtures restent justes quand le modèle énergétique change.
+    """
+    params = _parametres_batterie_retournement(10_000, facteur_aux_kwh_h=facteur_aux_kwh_h)["batterie"]
+    aller = _chronologie_batterie_retournement()["T1"][:2]
+    bilan = calculer_consommation_trajet(aller, _mission_batterie(), _infrastructure_batterie(), params)
+    decharge_kwh = bilan["total_conso_brute_kwh"] - bilan["total_recup_kwh"]
+    fenetre = (params["soc_max_pct"] - params["soc_min_pct"]) / 100
+    return allers * decharge_kwh / fenetre
+
 def test_evaluer_robustesse_retourne_trois_scenarios_et_compte_une_arrivee():
     chronologie = _chronologie()
     baseline = deepcopy(chronologie)
@@ -215,7 +228,7 @@ def test_nouvelle_alerte_batterie_est_corrigee_par_le_retournement():
         chronologie,
         _infrastructure_batterie(),
         [_mission_batterie()],
-        _parametres_batterie_retournement(20.5),
+        _parametres_batterie_retournement(_capacite_en_allers(1.8)),
     )
     scenario_brut = resultat["scenarios"][-1]
     scenario = scenario_brut["sans_reserve"]
@@ -257,7 +270,7 @@ def test_recharge_est_bornee_par_horizon_sous_le_retournement_nominal():
     chronologie["T1"][2]["end"] = _time(8, 57)
     chronologie["T1"][3]["start"] = _time(8, 57)
     chronologie["T1"][3]["end"] = _time(9, 5)
-    energy_params = _parametres_batterie_retournement(25.4)
+    energy_params = _parametres_batterie_retournement(_capacite_en_allers(2.26))
     services, gares, infra = _compiler_services(
         chronologie, _infrastructure_batterie(), [_mission_batterie()]
     )
@@ -364,7 +377,7 @@ def test_alerte_avant_le_terminus_reste_si_aucune_solution_de_recharge():
 
 def test_recherche_minimise_le_retournement_sous_le_minimum_nominal():
     chronologie = _chronologie_batterie_rotations()
-    energy_params = _parametres_batterie_retournement(41, facteur_aux_kwh_h=10)
+    energy_params = _parametres_batterie_retournement(_capacite_en_allers(2.28, 10), facteur_aux_kwh_h=10)
     services, gares, infra = _compiler_services(
         chronologie, _infrastructure_batterie(), [_mission_batterie()]
     )
@@ -458,7 +471,7 @@ def test_recherche_de_reserve_evalue_aussi_la_correction_batterie(monkeypatch):
     chronologie = _chronologie_batterie_rotations()
     missions = [_mission_batterie()]
     gares = _infrastructure_batterie()
-    energy_params = _parametres_batterie_retournement(42, facteur_aux_kwh_h=10)
+    energy_params = _parametres_batterie_retournement(_capacite_en_allers(2.4, 10), facteur_aux_kwh_h=10)
     appels_reserve = []
     correction_reelle = robustness_module._corriger_retournements
 
