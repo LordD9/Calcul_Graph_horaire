@@ -512,28 +512,39 @@ def calculer_consommation_trajet(trajets_train, mission, df_gares, energy_params
 
             v_start_ms = v_initiale_kph / 3.6
             v_end_ms = v_finale_kph_segment / 3.6
-            e_cin_J = 0.5 * masse_kg * (max(0, v_end_ms**2) - max(0, v_start_ms**2))
+            d_decel_m = profil["decel"][0]
+            v_pic_ms = (2 * v_avg_decel / 3.6 - v_end_ms) if d_decel_m > 0 else v_end_ms
+            v_pic_ms = max(v_pic_ms, v_start_ms, v_end_ms)
 
-            e_resist_J = 0
-            for phase in profil.values():
-                d, _, v_avg = phase
+            e_resist_traction_J = 0
+            e_resist_freinage_J = 0
+            for nom_phase, (d, _, v_avg) in profil.items():
                 if d > 0:
-                    f_res = _calculer_force_resistance_davis_N(v_avg, masse_t, params)
-                    e_resist_J += f_res * d
+                    e = _calculer_force_resistance_davis_N(v_avg, masse_t, params) * d
+                    if nom_phase == "decel":
+                        e_resist_freinage_J += e
+                    else:
+                        e_resist_traction_J += e
 
-            e_total_necessaire_J = e_resist_J + e_pente_J + e_cin_J
+            # Chaque inter-gare part et finit à l'arrêt : le moteur fournit ½mv² jusqu'au pic,
+            # les freins le dissipent (moins la résistance qui aide au freinage).
+            e_moteur_J = e_resist_traction_J + 0.5 * masse_kg * (v_pic_ms**2 - v_start_ms**2) + e_pente_J
+            e_freinage_J = 0.5 * masse_kg * (v_pic_ms**2 - v_end_ms**2) - e_resist_freinage_J
+            if e_freinage_J < 0:
+                e_moteur_J -= e_freinage_J
+                e_freinage_J = 0
+            if e_moteur_J < 0:
+                e_freinage_J -= e_moteur_J
+                e_moteur_J = 0
 
-            conso_traction_kwh = 0
             recup_possible_kwh = 0
             source_actuelle = "electrique" if type_materiel in ["electrique", "batterie"] or (type_materiel == "bimode" and is_catenary_segment) else "thermique"
 
             rdt = params.get("rendement_electrique_pct", 88) / 100.0 if source_actuelle == "electrique" else params.get("rendement_thermique_pct", 38) / 100.0
 
-            if e_total_necessaire_J > 0:
-                conso_traction_kwh = (e_total_necessaire_J / rdt) / JOULES_PER_KWH
-            else:
-                if type_materiel in ["electrique", "batterie", "bimode"]:
-                    recup_possible_kwh = (abs(e_total_necessaire_J) * recup_pct) / JOULES_PER_KWH
+            conso_traction_kwh = (e_moteur_J / rdt) / JOULES_PER_KWH
+            if type_materiel in ["electrique", "batterie", "bimode"] and e_freinage_J > 0:
+                recup_possible_kwh = (e_freinage_J * recup_pct) / JOULES_PER_KWH
 
             total_recup_kwh += recup_possible_kwh
             if source_actuelle == "electrique":
