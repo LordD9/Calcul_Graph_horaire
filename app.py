@@ -1720,18 +1720,16 @@ if st.session_state.get('gares') is not None:
             ["Rotation optimisée", "Manuel"],
             horizontal=True,
             key="mode_generation",
-            help="Rotation optimisée : l'algorithme construit les roulements. "
-                 "Manuel : vous les définissez (saisie ou import Excel). "
-                 "En Calcul Énergie, la consommation est évaluée dans les deux cas.",
+            help="**Rotation optimisée** : l'algorithme construit les roulements. "
+                 "En Calcul Énergie, le moteur événementiel simule les trajets "
+                 "et la consommation énergétique.\n\n"
+                 "**Manuel** : vous définissez les roulements (saisie ou import Excel). "
+                 "En Calcul Énergie, ils sont simulés énergétiquement.",
         )
         if "nombre_missions" not in st.session_state:
             st.session_state.nombre_missions = len(st.session_state.missions) or 1
         nombre_missions = _col_nb.number_input("Nombre de types de missions", 1, 10, key="nombre_missions")
-        _aide = "Un type de mission = un aller-retour origine ↔ terminus, répété selon la fréquence."
-        if mode_calcul == "Calcul Energie":
-            _aide += (" 🛠️ Roulements saisis ou importés, simulés énergétiquement." if mode_generation == "Manuel"
-                      else " ⚙️ Le moteur événementiel simule les trajets et la consommation énergétique.")
-        st.caption(_aide)
+        st.caption("Un type de mission = un aller-retour origine ↔ terminus, répété selon la fréquence.")
 
         while len(st.session_state.missions) < nombre_missions:
             st.session_state.missions.append({})
@@ -1742,7 +1740,7 @@ if st.session_state.get('gares') is not None:
             m = st.session_state.missions[i]
             o = st.session_state.get(f"orig{i}") or m.get("origine") or "?"
             t = st.session_state.get(f"term{i}") or m.get("terminus") or "?"
-            return f"**M{i+1} · {o} → {t}**"
+            return f"**M{i+1} · {o} ↔ {t}**"
 
         _onglets_missions = st.tabs([_libelle_mission(i) for i in range(nombre_missions)])
         for i in range(nombre_missions):
