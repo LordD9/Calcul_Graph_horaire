@@ -52,6 +52,7 @@ from optimisation_logic import (
     optimiser_graphique_horaire)
 
 import scenarios_manager
+import presets_materiel
 from robustness_logic import evaluer_robustesse
 import etat_session
 
@@ -1315,6 +1316,13 @@ def _apply_pending_scenario():
         st.session_state["_scenario_load_error"] = f"Impossible de charger le scénario : {e}"
 
 
+def _appliquer_preset_materiel(type_mat):
+    valeurs = presets_materiel.valeurs_preset(type_mat, st.session_state[f"preset_{type_mat}"])
+    if valeurs:
+        st.session_state.energy_params[type_mat].update(valeurs)
+        scenarios_manager._seed_energy_widget_keys(st.session_state, type_mat, valeurs)
+
+
 def _on_scenario_region_change():
     for k in ("scenario_ligne", "scenario_selector"):
         st.session_state.pop(k, None)
@@ -2121,6 +2129,22 @@ if st.session_state.get('gares') is not None:
                 for i, type_mat in enumerate(types_materiel_tries):
                     with tabs[i]:
                         params = st.session_state.energy_params.setdefault(type_mat, get_default_energy_params().copy())
+
+                        _cle_preset = f"preset_{type_mat}"
+                        _saisies = {
+                            k: st.session_state.get(f"{w}_{type_mat}", params.get(k))
+                            for k, w in (("masse_tonne", "masse"), ("davis_A_N_t", "f_davis_a"),
+                                         ("davis_B_N_t_kph", "f_davis_b"), ("davis_C_N_t_kph2", "f_davis_c"))
+                        }
+                        st.session_state[_cle_preset] = presets_materiel.preset_correspondant(type_mat, _saisies)
+                        st.selectbox(
+                            "Preset matériel",
+                            presets_materiel.noms_presets(type_mat),
+                            key=_cle_preset,
+                            on_change=_appliquer_preset_materiel,
+                            args=(type_mat,),
+                            help="Remplit la masse et les coefficients de Davis. Les valeurs restent modifiables.",
+                        )
 
                         _familles = ["Caractéristiques", "Performance physique", "Équation de Davis (N/t)", "Rendements"]
                         if type_mat == "batterie":
