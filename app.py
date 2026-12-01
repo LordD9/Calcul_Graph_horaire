@@ -1695,33 +1695,6 @@ if st.session_state.get('gares') is not None:
     dataframe_gares = st.session_state.gares
     gares_list = dataframe_gares["gare"].tolist()
 
-    _col_debut, _col_fin, _col_gen = st.columns([1, 1, 2], vertical_alignment="bottom")
-    heure_debut_service = _col_debut.time_input(
-        "Début de service",
-        key="heure_debut_service",
-    )
-    heure_fin_service = _col_fin.time_input(
-        "Fin de service",
-        key="heure_fin_service",
-        help="Heure limite pour le DÉPART des trains. Un train qui part juste "
-             "avant cette heure est tracé jusqu'au bout, même si l'arrivée est après.",
-    )
-    mode_generation = _col_gen.radio(
-        "Mode de génération des trains",
-        ["Rotation optimisée", "Manuel"],
-        horizontal=True,
-        key="mode_generation",
-        help="Rotation optimisée : l'algorithme construit les roulements. "
-             "Manuel : vous les définissez (saisie ou import Excel). "
-             "En Calcul Énergie, la consommation est évaluée dans les deux cas.",
-    )
-    if mode_calcul == "Calcul Energie":
-        if mode_generation == "Manuel":
-            st.caption("🛠️ Roulements saisis ou importés, simulés énergétiquement.")
-        else:
-            st.caption("⚙️ Le moteur événementiel simule les trajets et la consommation énergétique.")
-
-
     options_materiel_map = {
         "diesel": "Diesel",
         "electrique": "Electrique",
@@ -1731,11 +1704,34 @@ if st.session_state.get('gares') is not None:
     options_materiel_list = list(options_materiel_map.keys())
 
     with st.expander("🚆 Missions", expanded=True):
-        _col_nb, _col_hint = st.columns([1, 4], vertical_alignment="bottom")
+        _col_nb, _col_debut, _col_fin, _col_gen = st.columns([1, 1, 1, 2], vertical_alignment="bottom")
+        heure_debut_service = _col_debut.time_input(
+            "Début de service",
+            key="heure_debut_service",
+        )
+        heure_fin_service = _col_fin.time_input(
+            "Fin de service",
+            key="heure_fin_service",
+            help="Heure limite pour le DÉPART des trains. Un train qui part juste "
+                 "avant cette heure est tracé jusqu'au bout, même si l'arrivée est après.",
+        )
+        mode_generation = _col_gen.radio(
+            "Mode de génération des trains",
+            ["Rotation optimisée", "Manuel"],
+            horizontal=True,
+            key="mode_generation",
+            help="Rotation optimisée : l'algorithme construit les roulements. "
+                 "Manuel : vous les définissez (saisie ou import Excel). "
+                 "En Calcul Énergie, la consommation est évaluée dans les deux cas.",
+        )
         if "nombre_missions" not in st.session_state:
             st.session_state.nombre_missions = len(st.session_state.missions) or 1
         nombre_missions = _col_nb.number_input("Nombre de types de missions", 1, 10, key="nombre_missions")
-        _col_hint.caption("Un type de mission = un aller-retour origine ↔ terminus, répété selon la fréquence.")
+        _aide = "Un type de mission = un aller-retour origine ↔ terminus, répété selon la fréquence."
+        if mode_calcul == "Calcul Energie":
+            _aide += (" 🛠️ Roulements saisis ou importés, simulés énergétiquement." if mode_generation == "Manuel"
+                      else " ⚙️ Le moteur événementiel simule les trajets et la consommation énergétique.")
+        st.caption(_aide)
 
         while len(st.session_state.missions) < nombre_missions:
             st.session_state.missions.append({})
@@ -1746,7 +1742,7 @@ if st.session_state.get('gares') is not None:
             m = st.session_state.missions[i]
             o = st.session_state.get(f"orig{i}") or m.get("origine") or "?"
             t = st.session_state.get(f"term{i}") or m.get("terminus") or "?"
-            return f"M{i+1} · {o} → {t}"
+            return f"**M{i+1} · {o} → {t}**"
 
         _onglets_missions = st.tabs([_libelle_mission(i) for i in range(nombre_missions)])
         for i in range(nombre_missions):
