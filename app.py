@@ -2232,19 +2232,12 @@ if st.session_state.get('gares') is not None:
 
 
                         if type_mat in ["diesel", "bimode"]:
-                            c8_thermique = c9_thermique = c_rdt
-                            with c8_thermique:
+                            with c_rdt:
                                 params["rendement_thermique_pct"] = st.slider(
                                     f"Rdt. Thermique (%)", 10, 60,
                                     value=params.get("rendement_thermique_pct", 38),
                                     key=f"rend_therm_{type_mat}"
                                 )
-                            with c9_thermique:
-                                 params["kwh_per_liter_diesel"] = st.number_input(
-                                     f"Équiv. Carburant (kWh/L)", 5.0, 15.0,
-                                     value=float(params.get("kwh_per_liter_diesel", 10.0)),
-                                     step=0.1, key=f"f_kwh_l_{type_mat}"
-                                 )
 
                         if type_mat in ["electrique", "bimode", "batterie"]:
                             c8_electrique = c9_electrique = c_rdt

@@ -27,6 +27,9 @@ import pandas as pd
 from datetime import timedelta
 
 JOULES_PER_KWH = 3_600_000
+# PCI gazole 42,6 MJ/kg x 0,84 kg/L = 35,8 MJ/L. Propriété du carburant, pas du matériel :
+# le rendement par matériel est rendement_thermique_pct.
+KWH_PAR_LITRE_GAZOLE = 10.0
 GRAVITY_MS2 = 9.81
 DEFAULT_V_MAX_KPH = 160.0
 
@@ -62,8 +65,6 @@ def get_default_energy_params():
 
         "rendement_thermique_pct": 38,
         "rendement_electrique_pct": 88,
-
-        "kwh_per_liter_diesel": 10.0,
     }
 
 def _calculate_phases(distance_m, v_start_kph, v_end_kph, v_cruise_kph, accel_ms2, decel_ms2):
@@ -286,7 +287,7 @@ def calculer_consommation_trajet(trajets_train, mission, df_gares, energy_params
     log_batterie = []
 
     recup_pct = params.get("recuperation_pct", 65) / 100.0
-    kwh_per_liter = params.get("kwh_per_liter_diesel", 10.0)
+    rdt_thermique = params.get("rendement_thermique_pct", 38) / 100.0
     facteur_aux_kwh_h = params.get("facteur_aux_kwh_h", 50.0)
     try:
         taux_aux_terminus = max(0.0, min(100.0, float(params.get("taux_aux_terminus_pct", 100)))) / 100.0
@@ -600,8 +601,10 @@ def calculer_consommation_trajet(trajets_train, mission, df_gares, energy_params
                     elec_term = info_term.get("electrification", "F")
                     _ajouter_aux_arret(gap_h, elec_term, au_terminus=au_terminus)
 
-    total_litres_diesel = total_conso_thermique_kwh / kwh_per_liter if kwh_per_liter > 0 else 0
-    total_aux_litres_diesel = total_conso_aux_thermique_kwh / kwh_per_liter if kwh_per_liter > 0 else 0
+    aux_carburant_kwh = total_conso_aux_thermique_kwh / rdt_thermique
+    traction_carburant_kwh = total_conso_thermique_kwh - total_conso_aux_thermique_kwh
+    total_litres_diesel = (traction_carburant_kwh + aux_carburant_kwh) / KWH_PAR_LITRE_GAZOLE
+    total_aux_litres_diesel = aux_carburant_kwh / KWH_PAR_LITRE_GAZOLE
 
     return {
         "total_conso_brute_kwh": total_conso_brute_kwh,

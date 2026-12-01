@@ -51,7 +51,6 @@ _ENERGY_WIDGET_MAP = (
     ("davis_B_N_t_kph", "f_davis_b_{mat}", float),
     ("davis_C_N_t_kph2", "f_davis_c_{mat}", float),
     ("rendement_thermique_pct", "rend_therm_{mat}", int),
-    ("kwh_per_liter_diesel", "f_kwh_l_{mat}", float),
     ("rendement_electrique_pct", "rend_elec_{mat}", int),
     ("recuperation_pct", "recup_{mat}", int),
 )

@@ -29,7 +29,6 @@ def _df_gares_elec():
 def _params(**overrides):
     p = get_default_energy_params()
     p["facteur_aux_kwh_h"] = 40.0
-    p["kwh_per_liter_diesel"] = 10.0
     p.update(overrides)
     return p
 
@@ -130,7 +129,7 @@ def test_diesel_aux_converted_to_liters():
     r = _run(trajets, type_mat="diesel", taux=100)
     assert r["total_conso_aux_thermique_kwh"] == r["total_conso_aux_kwh"]
     assert r["total_conso_aux_electrique_kwh"] == 0
-    assert abs(r["total_aux_litres_diesel"] - r["total_conso_aux_kwh"] / 10.0) < 1e-9
+    assert abs(r["total_aux_litres_diesel"] - r["total_conso_aux_kwh"] / 0.38 / 10.0) < 1e-9
     assert r["total_aux_litres_diesel"] <= r["total_litres_diesel"] + 1e-9
 
 
@@ -273,3 +272,23 @@ if __name__ == "__main__":
     print(f"\n{len(tests) - len(failed)}/{len(tests)} passed")
     if failed:
         raise SystemExit(1)
+
+
+def test_diesel_aux_liters_follow_thermal_efficiency():
+    trajets = [
+        {"start": _t(8, 0), "end": _t(8, 20), "origine": "A", "terminus": "B", "mission": "A → B"},
+        {"start": _t(8, 50), "end": _t(9, 10), "origine": "B", "terminus": "A", "mission": "B → A"},
+    ]
+    r38 = _run(trajets, type_mat="diesel", taux=100, rendement_thermique_pct=38)
+    r19 = _run(trajets, type_mat="diesel", taux=100, rendement_thermique_pct=19)
+    assert abs(r19["total_aux_litres_diesel"] - 2 * r38["total_aux_litres_diesel"]) < 1e-9
+    assert abs(r19["total_litres_diesel"] - 2 * r38["total_litres_diesel"]) < 1e-9
+
+
+def test_legacy_fuel_equivalence_key_is_ignored():
+    trajets = [
+        {"start": _t(8, 0), "end": _t(8, 20), "origine": "A", "terminus": "B", "mission": "A → B"},
+    ]
+    ref = _run(trajets, type_mat="diesel", taux=100)
+    legacy = _run(trajets, type_mat="diesel", taux=100, kwh_per_liter_diesel=5.0)
+    assert legacy["total_litres_diesel"] == ref["total_litres_diesel"]
