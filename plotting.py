@@ -264,16 +264,19 @@ def creer_graphique_horaire(
                     if is_explicit_stop_after:
                         v_cruise_kph = find_implicit_v_cruise(
                             distance_m, v_start_kph, 0,
-                            params['accel_ms2'], params['decel_ms2'], temps_reel_sec
+                            params['accel_ms2'], params['decel_ms2'], temps_reel_sec,
+                            v_max_kph=params.get('v_max_kph', 140)
                         )
                         v_end_kph_real = 0
                     else:
                         v_cruise_kph = find_v_cruise_no_decel(
                             distance_m, v_start_kph,
-                            params['accel_ms2'], temps_reel_sec
+                            params['accel_ms2'], temps_reel_sec,
+                            v_max_kph=params.get('v_max_kph', 140)
                         ) if find_v_cruise_no_decel is not None else find_implicit_v_cruise(
                             distance_m, v_start_kph, v_start_kph,
-                            params['accel_ms2'], params['decel_ms2'], temps_reel_sec
+                            params['accel_ms2'], params['decel_ms2'], temps_reel_sec,
+                            v_max_kph=params.get('v_max_kph', 140)
                         )
                         v_end_kph_real = v_cruise_kph
 
