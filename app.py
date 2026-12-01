@@ -1479,7 +1479,14 @@ with st.expander("🚉 Gares et infrastructure", expanded=st.session_state.gares
                     placeholder = _SCENARIO_PLACEHOLDER
                     st.caption("Naviguez par région puis par ligne. Fichiers : `scenarios/<région>/<ligne>/`.")
 
-                    col_r, col_l = st.columns(2)
+                    st.markdown(
+                        "<style>.st-key-scenario_load_btn button{min-height:3rem;"
+                        "font-size:1.1rem;font-weight:700;}</style>",
+                        unsafe_allow_html=True,
+                    )
+                    col_r, col_l, col_sel, col_btn = st.columns(
+                        [2, 2, 4, 2], vertical_alignment="bottom"
+                    )
                     with col_r:
                         region = st.selectbox(
                             "Région",
@@ -1510,7 +1517,6 @@ with st.expander("🚉 Gares et infrastructure", expanded=st.session_state.gares
                     if st.session_state.get("scenario_selector") not in rel_options:
                         st.session_state["scenario_selector"] = placeholder
 
-                    col_sel, col_btn = st.columns([4, 1])
                     with col_sel:
                         choix = st.selectbox(
                             "Scénario",
@@ -1519,9 +1525,11 @@ with st.expander("🚉 Gares et infrastructure", expanded=st.session_state.gares
                             key="scenario_selector",
                         )
                     with col_btn:
-                        st.markdown("&nbsp;")
                         load_clicked = st.button(
                             "Charger",
+                            icon="📥",
+                            type="primary",
+                            width="stretch",
                             disabled=(choix == placeholder),
                             key="scenario_load_btn",
                             on_click=_queue_library_scenario,
