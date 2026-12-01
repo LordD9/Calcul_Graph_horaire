@@ -1720,18 +1720,16 @@ if st.session_state.get('gares') is not None:
             ["Rotation optimisée", "Manuel"],
             horizontal=True,
             key="mode_generation",
-            help="Rotation optimisée : l'algorithme construit les roulements. "
-                 "Manuel : vous les définissez (saisie ou import Excel). "
-                 "En Calcul Énergie, la consommation est évaluée dans les deux cas.",
+            help="**Rotation optimisée** : l'algorithme construit les roulements. "
+                 "En Calcul Énergie, le moteur événementiel simule les trajets "
+                 "et la consommation énergétique.\n\n"
+                 "**Manuel** : vous définissez les roulements (saisie ou import Excel). "
+                 "En Calcul Énergie, ils sont simulés énergétiquement.",
         )
         if "nombre_missions" not in st.session_state:
             st.session_state.nombre_missions = len(st.session_state.missions) or 1
         nombre_missions = _col_nb.number_input("Nombre de types de missions", 1, 10, key="nombre_missions")
-        _aide = "Un type de mission = un aller-retour origine ↔ terminus, répété selon la fréquence."
-        if mode_calcul == "Calcul Energie":
-            _aide += (" 🛠️ Roulements saisis ou importés, simulés énergétiquement." if mode_generation == "Manuel"
-                      else " ⚙️ Le moteur événementiel simule les trajets et la consommation énergétique.")
-        st.caption(_aide)
+        st.caption("Un type de mission = un aller-retour origine ↔ terminus, répété selon la fréquence.")
 
         while len(st.session_state.missions) < nombre_missions:
             st.session_state.missions.append({})
@@ -1742,7 +1740,7 @@ if st.session_state.get('gares') is not None:
             m = st.session_state.missions[i]
             o = st.session_state.get(f"orig{i}") or m.get("origine") or "?"
             t = st.session_state.get(f"term{i}") or m.get("terminus") or "?"
-            return f"**M{i+1} · {o} → {t}**"
+            return f"**M{i+1} · {o} ↔ {t}**"
 
         _onglets_missions = st.tabs([_libelle_mission(i) for i in range(nombre_missions)])
         for i in range(nombre_missions):
@@ -1752,7 +1750,7 @@ if st.session_state.get('gares') is not None:
                     st.session_state[f"saisie_pp_{i}"] = "Saisie manuelle par lot"
 
                 cols = st.columns([3, 3, 2, 2, 2, 2])
-                cols_opt = st.columns([2, 2, 3, 3], vertical_alignment="center")
+                cols_opt = st.columns([2, 2, 3, 2, 2], vertical_alignment="center")
                 origine = cols[0].selectbox("Origine", gares_list, index=gares_list.index(mission.get("origine", gares_list[0])) if mission.get("origine") in gares_list else 0, key=f"orig{i}")
                 terminus = cols[1].selectbox("Terminus", gares_list, index=gares_list.index(mission.get("terminus", gares_list[-1])) if mission.get("terminus") in gares_list else len(gares_list)-1, key=f"term{i}")
 
@@ -1805,6 +1803,9 @@ if st.session_state.get('gares') is not None:
                 )
 
                 trajet_asymetrique = cols_opt[3].checkbox("Retour différent de l'aller", mission.get("trajet_asymetrique", False), key=f"asym_{i}")
+                temps_trajet_retour = temps_trajet
+                if trajet_asymetrique:
+                    temps_trajet_retour = cols_opt[4].number_input("Temps trajet retour (min)", 1, 720, mission.get("temps_trajet_retour", temps_trajet), key=f"tt_retour_{i}")
 
                 _pp_titre, _pp_mode = st.columns([1, 4], vertical_alignment="center")
                 _pp_titre.markdown("**Points de passage**")
@@ -1859,7 +1860,6 @@ if st.session_state.get('gares') is not None:
 
                     if trajet_asymetrique:
                         st.markdown("**Retour :**")
-                        temps_trajet_retour = st.number_input(f"Temps trajet RETOUR (min)", 1, 720, mission.get("temps_trajet_retour", temps_trajet), key=f"tt_retour_{i}")
                         nb_pp_retour = st.number_input(f"Nombre de PP (Retour M{i+1})", 0, 10, len(mission.get("passing_points_retour", [])), key=f"n_pass_retour_{i}")
 
                         if gares_passage_dispo and nb_pp_retour > 0:
@@ -1894,8 +1894,6 @@ if st.session_state.get('gares') is not None:
                                     "duree_arret_min": int(pp_temps_arret_r)
                                 })
                                 dernier_temps_retour = pp_temps_r
-                    else:
-                        temps_trajet_retour = temps_trajet
 
                 else:
                     placeholder_text = "Vauvert;20\n...ou si case cochée...\nVauvert;20;30"
@@ -1915,13 +1913,9 @@ if st.session_state.get('gares') is not None:
                          placeholder_text = "Vauvert;20;2;30;2"
 
 
-                    pp_raw_text = st.text_area("Points de passage (un par ligne)", value=mission.get("pp_raw_text", ""), placeholder=placeholder_text, help=help_text, key=f"pp_raw_{i}", height=110)
+                    pp_raw_text = st.text_area("Points de passage (un par ligne)", value=mission.get("pp_raw_text", ""), placeholder=placeholder_text, help=help_text, key=f"pp_raw_{i}", height=300)
 
                     mission["pp_raw_text"] = pp_raw_text
-
-                    temps_trajet_retour = temps_trajet
-                    if trajet_asymetrique:
-                        temps_trajet_retour = st.number_input(f"Temps trajet RETOUR (min)", 1, 720, mission.get("temps_trajet_retour", temps_trajet), key=f"tt_retour_{i}")
 
                     try:
                         for line in pp_raw_text.strip().split('\n'):
@@ -3057,7 +3051,7 @@ if st.session_state.gares is not None and st.session_state.missions:
                             df_log.drop(columns=["_heure_fin", "P Charge (C)", "Is Stat", "Gare"], inplace=True)
                             df_log["Niveau kWh"] = df_log["Niveau kWh"].apply(lambda x: f"{x:.1f}")
 
-                            st.dataframe(df_log, width="stretch")
+                            st.dataframe(df_log, width="stretch", hide_index=True)
 
                             fig_bat = bat_figs_by_train.get(id_train)
                             if fig_bat:
@@ -3077,7 +3071,7 @@ if st.session_state.gares is not None and st.session_state.missions:
                     if can_recup:
                          cols_to_display.append("Économie Récupération (kWh/km)")
 
-                    st.dataframe(df_bilan[cols_to_display])
+                    st.dataframe(df_bilan[cols_to_display], hide_index=True)
                 else:
                     st.warning("Aucun résultat énergétique à afficher.")
 
