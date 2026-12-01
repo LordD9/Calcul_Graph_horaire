@@ -3055,7 +3055,7 @@ if st.session_state.gares is not None and st.session_state.missions:
                             df_log.drop(columns=["_heure_fin", "P Charge (C)", "Is Stat", "Gare"], inplace=True)
                             df_log["Niveau kWh"] = df_log["Niveau kWh"].apply(lambda x: f"{x:.1f}")
 
-                            st.dataframe(df_log, width="stretch")
+                            st.dataframe(df_log, width="stretch", hide_index=True)
 
                             fig_bat = bat_figs_by_train.get(id_train)
                             if fig_bat:
@@ -3075,7 +3075,7 @@ if st.session_state.gares is not None and st.session_state.missions:
                     if can_recup:
                          cols_to_display.append("Économie Récupération (kWh/km)")
 
-                    st.dataframe(df_bilan[cols_to_display])
+                    st.dataframe(df_bilan[cols_to_display], hide_index=True)
                 else:
                     st.warning("Aucun résultat énergétique à afficher.")
 
