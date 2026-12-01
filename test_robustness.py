@@ -215,7 +215,7 @@ def test_nouvelle_alerte_batterie_est_corrigee_par_le_retournement():
         chronologie,
         _infrastructure_batterie(),
         [_mission_batterie()],
-        _parametres_batterie_retournement(),
+        _parametres_batterie_retournement(21),
     )
     scenario_brut = resultat["scenarios"][-1]
     scenario = scenario_brut["sans_reserve"]
@@ -257,7 +257,7 @@ def test_recharge_est_bornee_par_horizon_sous_le_retournement_nominal():
     chronologie["T1"][2]["end"] = _time(8, 57)
     chronologie["T1"][3]["start"] = _time(8, 57)
     chronologie["T1"][3]["end"] = _time(9, 5)
-    energy_params = _parametres_batterie_retournement(23)
+    energy_params = _parametres_batterie_retournement(26.4)
     services, gares, infra = _compiler_services(
         chronologie, _infrastructure_batterie(), [_mission_batterie()]
     )
@@ -364,7 +364,7 @@ def test_alerte_avant_le_terminus_reste_si_aucune_solution_de_recharge():
 
 def test_recherche_minimise_le_retournement_sous_le_minimum_nominal():
     chronologie = _chronologie_batterie_rotations()
-    energy_params = _parametres_batterie_retournement(40, facteur_aux_kwh_h=10)
+    energy_params = _parametres_batterie_retournement(42, facteur_aux_kwh_h=10)
     services, gares, infra = _compiler_services(
         chronologie, _infrastructure_batterie(), [_mission_batterie()]
     )
@@ -458,7 +458,7 @@ def test_recherche_de_reserve_evalue_aussi_la_correction_batterie(monkeypatch):
     chronologie = _chronologie_batterie_rotations()
     missions = [_mission_batterie()]
     gares = _infrastructure_batterie()
-    energy_params = _parametres_batterie_retournement(40, facteur_aux_kwh_h=10)
+    energy_params = _parametres_batterie_retournement(42, facteur_aux_kwh_h=10)
     appels_reserve = []
     correction_reelle = robustness_module._corriger_retournements
 
