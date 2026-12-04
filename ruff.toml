@@ -1,0 +1,4 @@
+extend-exclude = ["archive", ".venv"]
+
+[lint]
+select = ["F", "E9"]

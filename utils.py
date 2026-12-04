@@ -6,7 +6,6 @@ Ce module regroupe des fonctions utilitaires "pures" (sans effet de bord et ind�
 qui sont utilisées à plusieurs endroits de l'application.
 """
 
-from datetime import datetime
 
 def trouver_mission_pour_od(origine_selectionnee, terminus_selectionne, toutes_les_missions):
     """

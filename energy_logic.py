@@ -23,8 +23,6 @@ Fonctions principales :
 
 import math
 import numpy as np
-import pandas as pd
-from datetime import timedelta
 
 JOULES_PER_KWH = 3_600_000
 # PCI gazole 42,6 MJ/kg x 0,84 kg/L = 35,8 MJ/L. Propriété du carburant, pas du matériel :
@@ -106,7 +104,7 @@ def _calculate_phases(distance_m, v_start_kph, v_end_kph, v_cruise_kph, accel_ms
             v_avg_decel = (v_peak_ms * 3.6 + v_end_kph) / 2
 
             t_cruise, d_cruise, v_avg_cruise = 0, 0, 0
-        except (ValueError, ZeroDivisionError, RuntimeWarning) as e:
+        except (ValueError, ZeroDivisionError, RuntimeWarning):
              v_avg_kph_fallback = max(v_start_kph, v_end_kph, 1)
              t_total_fallback = (distance_m / (v_avg_kph_fallback / 3.6)) if v_avg_kph_fallback > 0 else 3600*24
              return {"accel": (distance_m, t_total_fallback, v_avg_kph_fallback),

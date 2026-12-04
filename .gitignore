@@ -2,4 +2,5 @@ archive/
 __pycache__/
 .devcontainer/
 .claude/
-CLAUDE.mdformel/tla2tools.jar
+CLAUDE.md
+formel/tla2tools.jar

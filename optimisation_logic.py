@@ -22,11 +22,9 @@ Classes Principales :
 """
 
 import random
-import numpy as np
 from typing import List, Dict, Tuple, Optional, Callable
 from dataclasses import dataclass
 from copy import deepcopy
-from collections import defaultdict
 import multiprocessing as mp
 from concurrent.futures import ProcessPoolExecutor, as_completed, TimeoutError
 
@@ -94,7 +92,6 @@ class SimulationParams:
         return result
 
     def get_crossing_strategies(self, missions, df_gares):
-        from core_logic import _get_infra_at_gare
         result = {}
         for i, m in enumerate(missions):
             mid = f"M{i+1}"
