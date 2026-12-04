@@ -204,7 +204,6 @@ def test_battery_terminus_rate_zero_more_charge_with_infra():
     r0 = _run(trajets, type_mat="batterie", taux=0, df=df, **params_extra)
     # Infra 50 kW, aux 40 kW → 10 kW charge à 100 %, 50 kW charge à 0 %
     # 60 min au terminus B
-    extra_charge = (50.0 - 10.0) * 1.0  # +40 kWh potentiels
     soc100 = [x[1] for x in r100["batterie_log"] if "Attente/Terminus" in str(x[3])]
     soc0 = [x[1] for x in r0["batterie_log"] if "Attente/Terminus" in str(x[3])]
     assert soc100 and soc0

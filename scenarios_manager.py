@@ -6,7 +6,7 @@ scenarios_manager.py
 Gestion des scénarios pré-enregistrés (infrastructure + missions + paramètres
 matériel) pour le mode "Calcul Energie".
 
-Un scénario = un fichier JSON autonome décrit dans `scenarios/_schema.md`.
+Un scénario = un fichier JSON autonome ; son format est celui que vérifie `validate_scenario`.
 La bibliothèque côté serveur est alimentée hors-app (dépôt manuel dans
 `scenarios/<région>/<ligne>/`). L'utilisateur télécharge ses configurations
 depuis l'UI et peut aussi recharger un fichier JSON via l'onglet
@@ -303,8 +303,174 @@ def apply_scenario_to_session(scenario: dict, st_session) -> None:
 
 
 
+_INFRA_VALIDES = ("VE", "F", "D")
+_RE_HEURE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+_RE_ELECTRIFICATION = re.compile(r"^(C1500|C25|F|R\d+)$", re.IGNORECASE)
+_RE_REFERENCE_MINUTES = re.compile(r"^\s*([0-5]?\d)(\s*,\s*[0-5]?\d)*\s*$")
+
+
+def _est_nombre(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v \
+        and v not in (float("inf"), float("-inf"))
+
+
+def _valider_service(scenario: dict) -> list[str]:
+    """Heures de service : un format invalide retombe sur 06:00 / 22:00 au
+    chargement (``_parse_time``), donc simple avertissement."""
+    problemes = []
+    svc = scenario.get("service")
+    if svc is None:
+        return problemes
+    if not isinstance(svc, dict):
+        return ["⚠️ 'service' doit être un objet."]
+    for champ in ("heure_debut", "heure_fin"):
+        if champ in svc and not (isinstance(svc[champ], str) and _RE_HEURE.match(svc[champ])):
+            problemes.append(
+                f"⚠️ service.{champ} '{svc[champ]}' n'est pas au format HH:MM "
+                "(06:00 / 22:00 seront utilisés)."
+            )
+    return problemes
+
+
+def _valider_gares(gares: list) -> tuple[list[str], set]:
+    """Valide les gares ; retourne (problèmes, noms de gares)."""
+    problemes = []
+    noms = set()
+    distances = []
+    for i, g in enumerate(gares):
+        if not isinstance(g, dict) or "gare" not in g or "distance" not in g:
+            problemes.append(f"Gare #{i+1} : 'gare' ou 'distance' manquant.")
+            continue
+        nom = g["gare"]
+        noms.add(nom)
+        if not _est_nombre(g["distance"]):
+            # Le tri par distance au chargement échoue sur une valeur non numérique.
+            problemes.append(f"Gare '{nom}' : distance '{g['distance']}' non numérique.")
+        else:
+            distances.append((nom, g["distance"]))
+        infra = g.get("infra")
+        if infra not in _INFRA_VALIDES:
+            # Un code inconnu n'est jamais un point de croisement : le calcul
+            # change silencieusement de résultat.
+            problemes.append(
+                f"Gare '{nom}' : infra '{infra}' invalide (attendu VE, F ou D)."
+            )
+        if "electrification" in g:
+            elec = g["electrification"]
+            if not isinstance(elec, str):
+                # energy_logic appelle .upper() sur cette valeur.
+                problemes.append(
+                    f"Gare '{nom}' : electrification '{elec}' doit être une chaîne."
+                )
+            elif not _RE_ELECTRIFICATION.match(elec.strip()):
+                # Traité comme non électrifié (puissance 0) : le calcul ne casse pas.
+                problemes.append(
+                    f"⚠️ Gare '{nom}' : electrification '{elec}' invalide "
+                    "(attendu C1500, C25, F ou R<kW>) ; traitée comme non électrifiée."
+                )
+    for (nom_a, da), (nom_b, db) in zip(distances, distances[1:]):
+        if db <= da:
+            # Le chargement retrie par distance : pas de rupture, mais la liste
+            # ne correspond plus au document.
+            problemes.append(
+                f"⚠️ Gares non triées par distance croissante : '{nom_b}' ({db}) "
+                f"suit '{nom_a}' ({da})."
+            )
+    return problemes, noms
+
+
+def _valider_points_de_passage(j: int, kind: str, points, noms: set) -> list[str]:
+    problemes = []
+    if not isinstance(points, list):
+        return [f"Mission #{j+1} : '{kind}' doit être une liste."]
+    offsets = []
+    for pp in points:
+        if not isinstance(pp, dict) or not pp.get("gare"):
+            problemes.append(f"Mission #{j+1} : point de passage de '{kind}' sans 'gare'.")
+            continue
+        if pp["gare"] not in noms:
+            problemes.append(
+                f"⚠️ Mission #{j+1} : point de passage '{pp['gare']}' "
+                f"absent de l'infrastructure."
+            )
+        off = pp.get("time_offset_min")
+        if not _est_nombre(off):
+            # horaire_mission lit p["time_offset_min"] puis trie dessus.
+            problemes.append(
+                f"Mission #{j+1} : '{kind}' '{pp['gare']}' : time_offset_min "
+                f"'{off}' absent ou non numérique."
+            )
+        else:
+            offsets.append((pp["gare"], off))
+    for (_, oa), (gb, ob) in zip(offsets, offsets[1:]):
+        if ob <= oa:
+            # horaire_mission retrie par offset : pas de rupture.
+            problemes.append(
+                f"⚠️ Mission #{j+1} : '{kind}' : time_offset_min non croissant "
+                f"à '{gb}' ({ob} après {oa})."
+            )
+    return problemes
+
+
+def _valider_mission(j: int, m: dict, noms: set) -> list[str]:
+    problemes = []
+    for champ in ("origine", "terminus"):
+        v = m.get(champ)
+        if v and v not in noms:
+            problemes.append(f"Mission #{j+1} : {champ} '{v}' absent de l'infrastructure.")
+
+    if "frequence" not in m:
+        problemes.append(f"⚠️ Mission #{j+1} : 'frequence' manquante (mission ignorée).")
+    elif not _est_nombre(m["frequence"]):
+        # core_logic compare frequence <= 0 puis calcule 1 / frequence.
+        problemes.append(f"Mission #{j+1} : frequence '{m['frequence']}' non numérique.")
+    elif m["frequence"] <= 0:
+        # core_logic ignore silencieusement les missions de fréquence <= 0.
+        problemes.append(
+            f"⚠️ Mission #{j+1} : frequence {m['frequence']} <= 0 (mission ignorée)."
+        )
+
+    if "temps_trajet" not in m:
+        problemes.append(f"⚠️ Mission #{j+1} : 'temps_trajet' manquant (60 min par défaut).")
+    else:
+        tt = m["temps_trajet"]
+        if not _est_nombre(tt) or tt <= 0:
+            # Segment de durée nulle ou négative : vitesse indéfinie.
+            problemes.append(f"Mission #{j+1} : temps_trajet '{tt}' doit être > 0.")
+        elif not isinstance(tt, int) and tt != int(tt):
+            problemes.append(f"⚠️ Mission #{j+1} : temps_trajet {tt} n'est pas un entier.")
+
+    if "reference_minutes" in m:
+        ref = m["reference_minutes"]
+        if not isinstance(ref, str):
+            # app.py appelle .split(',') sur cette valeur.
+            problemes.append(
+                f"Mission #{j+1} : reference_minutes '{ref}' doit être une chaîne."
+            )
+        elif not _RE_REFERENCE_MINUTES.match(ref):
+            # core_logic ignore les éléments non entiers et retombe sur 0.
+            problemes.append(
+                f"⚠️ Mission #{j+1} : reference_minutes '{ref}' invalide "
+                "(entiers 0-59 séparés par des virgules)."
+            )
+
+    for kind in ("passing_points", "passing_points_retour"):
+        problemes += _valider_points_de_passage(j, kind, m.get(kind) or [], noms)
+
+    mat = m.get("type_materiel")
+    if mat and mat not in _MATERIEL_TYPES:
+        problemes.append(f"⚠️ Mission #{j+1} : type_materiel '{mat}' inconnu.")
+    return problemes
+
+
 def validate_scenario(scenario: dict) -> list[str]:
-    """Retourne une liste d'erreurs (fatales) et de warnings (préfixés ⚠️)."""
+    """Retourne une liste d'erreurs (fatales) et de warnings (préfixés ⚠️).
+
+    Vérifie mécaniquement le format d'un scénario (test_scenarios.py).
+    Est fatal ce qui fait échouer le chargement ou le calcul, ou en change
+    silencieusement le résultat (infra inconnue) ; est avertissement ce que
+    le code corrige ou ignore (tri, valeurs par défaut, mission ignorée).
+    """
     errors = []
     if "schema_version" not in scenario:
         errors.append("Champ 'schema_version' manquant.")
@@ -320,28 +486,12 @@ def validate_scenario(scenario: dict) -> list[str]:
         errors.append("'infrastructure.gares' doit être une liste non vide.")
         return errors
 
-    gare_names = set()
-    for i, g in enumerate(gares):
-        if "gare" not in g or "distance" not in g:
-            errors.append(f"Gare #{i+1} : 'gare' ou 'distance' manquant.")
-            continue
-        gare_names.add(g["gare"])
+    errors += _valider_service(scenario)
+    problemes_gares, gare_names = _valider_gares(gares)
+    errors += problemes_gares
 
     for j, m in enumerate(scenario["missions"]):
-        for champ in ("origine", "terminus"):
-            v = m.get(champ)
-            if v and v not in gare_names:
-                errors.append(f"Mission #{j+1} : {champ} '{v}' absent de l'infrastructure.")
-        for kind in ("passing_points", "passing_points_retour"):
-            for pp in m.get(kind, []) or []:
-                if pp.get("gare") and pp["gare"] not in gare_names:
-                    errors.append(
-                        f"⚠️ Mission #{j+1} : point de passage '{pp['gare']}' "
-                        f"absent de l'infrastructure."
-                    )
-        mat = m.get("type_materiel")
-        if mat and mat not in _MATERIEL_TYPES:
-            errors.append(f"⚠️ Mission #{j+1} : type_materiel '{mat}' inconnu.")
+        errors += _valider_mission(j, m, gare_names)
 
     return errors
 

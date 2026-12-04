@@ -2158,12 +2158,12 @@ if st.session_state.get('gares') is not None:
                         c_rdt = _cols_e[3]
                         c2 = cb1 = cb2 = cs1 = cs2 = _cols_e[4] if type_mat == "batterie" else None
                         params["masse_tonne"] = c1.number_input(
-                            f"Masse (tonnes)", 10, 1000,
+                            "Masse (tonnes)", 10, 1000,
                             value=params.get("masse_tonne", 100),
                             key=f"masse_{type_mat}"
                         )
                         params["facteur_aux_kwh_h"] = c1.number_input(
-                            f"Puissance Auxiliaires (kW)", 0.0, 500.0,
+                            "Puissance Auxiliaires (kW)", 0.0, 500.0,
                             value=float(params.get("facteur_aux_kwh_h", 50.0)),
                             step=1.0, key=f"f_aux_{type_mat}"
                         )
@@ -2178,12 +2178,12 @@ if st.session_state.get('gares') is not None:
 
                         if type_mat == "batterie":
                             params["capacite_batterie_kwh"] = c2.number_input(
-                                f"Capacité nominale (kWh)", 100, 10000,
+                                "Capacité nominale (kWh)", 100, 10000,
                                 value=params.get("capacite_batterie_kwh", 600),
                                 key=f"cap_batt_{type_mat}"
                             )
                             params["facteur_charge_C"] = c2.number_input(
-                                f"Charge (XC)", 1.0, 10.0,
+                                "Charge (XC)", 1.0, 10.0,
                                 value=float(params.get("facteur_charge_C", 4.0)),
                                 step=0.1, key=f"f_charge_c_{type_mat}",
                                 help="Puissance de charge max = XC * Capacité kWh"
@@ -2223,12 +2223,12 @@ if st.session_state.get('gares') is not None:
 
 
                         params["accel_ms2"] = c3.number_input(
-                            f"Accélération (m/s²)", 0.1, 2.0,
+                            "Accélération (m/s²)", 0.1, 2.0,
                             value=float(params.get("accel_ms2", 0.5)),
                             step=0.05, format="%.2f", key=f"accel_{type_mat}"
                         )
                         params["decel_ms2"] = c4.number_input(
-                            f"Décélération (m/s²)", 0.1, 2.5,
+                            "Décélération (m/s²)", 0.1, 2.5,
                             value=float(params.get("decel_ms2", 0.8)),
                             step=0.05, format="%.2f", key=f"decel_{type_mat}"
                         )
@@ -2262,7 +2262,7 @@ if st.session_state.get('gares') is not None:
                         if type_mat in ["diesel", "bimode"]:
                             with c_rdt:
                                 params["rendement_thermique_pct"] = st.slider(
-                                    f"Rdt. Thermique (%)", 10, 60,
+                                    "Rdt. Thermique (%)", 10, 60,
                                     value=params.get("rendement_thermique_pct", 38),
                                     key=f"rend_therm_{type_mat}"
                                 )
@@ -2271,13 +2271,13 @@ if st.session_state.get('gares') is not None:
                             c8_electrique = c9_electrique = c_rdt
                             with c8_electrique:
                                  params["rendement_electrique_pct"] = st.slider(
-                                    f"Rdt. Électrique (%)", 50, 100,
+                                    "Rdt. Électrique (%)", 50, 100,
                                     value=params.get("rendement_electrique_pct", 88),
                                     key=f"rend_elec_{type_mat}"
                                 )
                             with c9_electrique:
                                  params["recuperation_pct"] = st.slider(
-                                    f"Efficacité récupération (%)", 0, 100,
+                                    "Efficacité récupération (%)", 0, 100,
                                     value=params.get("recuperation_pct", 65),
                                     key=f"recup_{type_mat}"
                                 )
@@ -2292,7 +2292,7 @@ if st.session_state.get('gares') is not None:
                 st.subheader(f"Analyse pour: {mission_key}")
                 if resultat["df"] is not None and not resultat["df"].empty:
                     st.dataframe(resultat["df"], width="stretch")
-                    if resultat["conformite"] == 100: st.success(f"✅ Objectif respecté à 100%.")
+                    if resultat["conformite"] == 100: st.success("✅ Objectif respecté à 100%.")
                     elif resultat["conformite"] >= 75: st.warning(f"⚠️ Objectif respecté à {resultat['conformite']:.1f}%")
                     else: st.error(f"❌ Objectif respecté seulement à {resultat['conformite']:.1f}%")
 

@@ -23,7 +23,6 @@ from datetime import datetime, timedelta
 import pandas as pd
 from io import BytesIO
 from collections import defaultdict
-import itertools
 
 from empreinte import memoiser
 from matplotlib.backends.backend_pdf import PdfPages
@@ -107,7 +106,7 @@ def enumerer_rencontres(mission, df_gares, heure_debut, heure_fin,
     Si ``retour_offset`` est fourni, les départs retour sont calés sur la grille
     de cadencement (cohérent avec le moteur), au lieu de partir au plus tôt.
     """
-    from datetime import datetime, timedelta, time as dt_time
+    from datetime import time as dt_time
     import math
 
     if frequence_par_heure <= 0:

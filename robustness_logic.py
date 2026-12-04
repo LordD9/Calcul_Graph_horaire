@@ -1987,9 +1987,7 @@ def _disponibilite_rame_rotation(replay, services, train_id, depart):
 def _rotation_preserve_services(reference, trial, services, assigned_ids, from_time):
     before_rows = {row["service_id"]: row for row in reference["services"]}
     after_rows = {row["service_id"]: row for row in trial["services"]}
-    service_by_id = {service["service_id"]: service for service in services}
     for service_id, before in before_rows.items():
-        service = service_by_id[service_id]
         if service_id in assigned_ids:
             continue
         after = after_rows.get(service_id)
